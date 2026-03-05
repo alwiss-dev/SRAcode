@@ -1,0 +1,183 @@
+{
+  "metadata": {
+    "name": "3-Tier Web Application",
+    "environment": "production",
+    "owner": "platform-team",
+    "description": "Classic frontend → API gateway → backend → database stack with an auth service and a secret store."
+  },
+  "nodes": [
+    {
+      "id": "attacker",
+      "name": "External Attacker",
+      "node_type": "user_role",
+      "criticality": 0.1,
+      "compromise_probability": 1.0,
+      "metadata": { "note": "Represents an unauthenticated external threat actor." }
+    },
+    {
+      "id": "cdn",
+      "name": "CDN / WAF",
+      "node_type": "service",
+      "criticality": 0.4,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "Cloudflare", "exposed": true }
+    },
+    {
+      "id": "fe",
+      "name": "React Frontend (SPA)",
+      "node_type": "frontend",
+      "criticality": 0.3,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "React 18", "cve": [] }
+    },
+    {
+      "id": "gw",
+      "name": "API Gateway",
+      "node_type": "api_gateway",
+      "criticality": 0.7,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "AWS API Gateway", "auth": "JWT" }
+    },
+    {
+      "id": "auth",
+      "name": "Auth Service",
+      "node_type": "service",
+      "criticality": 0.85,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "Keycloak", "issues": ["password_reset_flow_weak"] }
+    },
+    {
+      "id": "api",
+      "name": "Business Logic API",
+      "node_type": "backend",
+      "criticality": 0.8,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "FastAPI", "cve": ["CVE-2024-XXXX"] }
+    },
+    {
+      "id": "worker",
+      "name": "Background Worker",
+      "node_type": "service",
+      "criticality": 0.6,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "Celery", "queue": "Redis" }
+    },
+    {
+      "id": "db",
+      "name": "PostgreSQL (User DB)",
+      "node_type": "database",
+      "criticality": 0.95,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "PostgreSQL 15", "pii": true }
+    },
+    {
+      "id": "cache",
+      "name": "Redis Cache",
+      "node_type": "database",
+      "criticality": 0.5,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "Redis 7", "ttl": "3600" }
+    },
+    {
+      "id": "secrets",
+      "name": "AWS Secrets Manager",
+      "node_type": "secret_store",
+      "criticality": 1.0,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "AWS Secrets Manager", "holds": ["db_password", "api_key", "jwt_secret"] }
+    }
+  ],
+  "edges": [
+    {
+      "source": "attacker",
+      "target": "cdn",
+      "edge_type": "access",
+      "weight": 0.9,
+      "description": "Public internet access via HTTP/S — CDN is fully exposed"
+    },
+    {
+      "source": "cdn",
+      "target": "fe",
+      "edge_type": "communicate",
+      "weight": 0.6,
+      "description": "CDN bypass via origin-pull misconfiguration or header injection"
+    },
+    {
+      "source": "fe",
+      "target": "gw",
+      "edge_type": "communicate",
+      "weight": 0.85,
+      "description": "SPA calls REST endpoints on the API Gateway"
+    },
+    {
+      "source": "gw",
+      "target": "auth",
+      "edge_type": "access",
+      "weight": 0.55,
+      "description": "Auth endpoints proxied via gateway (token validation)"
+    },
+    {
+      "source": "gw",
+      "target": "api",
+      "edge_type": "access",
+      "weight": 0.75,
+      "description": "Business API proxied after JWT verification"
+    },
+    {
+      "source": "auth",
+      "target": "db",
+      "edge_type": "read_write",
+      "weight": 0.6,
+      "description": "Auth service stores user credentials in the main DB"
+    },
+    {
+      "source": "auth",
+      "target": "secrets",
+      "edge_type": "read_write",
+      "weight": 0.4,
+      "description": "Auth service reads JWT signing keys from Secrets Manager"
+    },
+    {
+      "source": "api",
+      "target": "db",
+      "edge_type": "read_write",
+      "weight": 0.8,
+      "description": "API reads and writes user/business data"
+    },
+    {
+      "source": "api",
+      "target": "cache",
+      "edge_type": "read_write",
+      "weight": 0.7,
+      "description": "API caches session tokens and query results"
+    },
+    {
+      "source": "api",
+      "target": "secrets",
+      "edge_type": "read_write",
+      "weight": 0.45,
+      "description": "API fetches third-party API credentials at startup"
+    },
+    {
+      "source": "api",
+      "target": "worker",
+      "edge_type": "control",
+      "weight": 0.65,
+      "description": "API dispatches async tasks to the background worker"
+    },
+    {
+      "source": "worker",
+      "target": "db",
+      "edge_type": "read_write",
+      "weight": 0.7,
+      "description": "Worker performs scheduled DB operations"
+    },
+    {
+      "source": "worker",
+      "target": "secrets",
+      "edge_type": "read_write",
+      "weight": 0.35,
+      "description": "Worker reads external service credentials"
+    }
+  ]
+}

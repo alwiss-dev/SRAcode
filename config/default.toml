@@ -1,0 +1,37 @@
+# SRA — Default Configuration
+# ============================================================
+# All values can be overridden by environment variables using
+# the prefix SRA_ (e.g. SRA_OLLAMA_BASE_URL).
+
+[ollama]
+# Base URL of the local Ollama HTTP server.
+base_url = "http://localhost:11434"
+
+# Default model to use for AI analysis.
+# Run `ollama pull llama3.2` to download the model first.
+model = "llama3.2"
+
+# Request timeout in seconds for Ollama calls.
+timeout_secs = 120
+
+[analysis]
+# Maximum number of attack paths to enumerate per (source, target) pair.
+# Set to 0 to disable path enumeration entirely.
+max_paths_per_pair = 20
+
+# Nodes with compromise_probability >= this threshold are auto-selected
+# as entry points when --entry is not specified.
+auto_entry_threshold = 0.0
+
+[scoring]
+# Nodes with criticality >= this value are classified as high-value targets
+# and included in critical asset exposure sub-score calculations.
+high_value_threshold = 0.8
+
+[output]
+# Default output format: "pretty", "json", or "yaml"
+default_format = "pretty"
+
+[logging]
+# Log level: "error", "warn", "info", "debug", "trace"
+level = "warn"

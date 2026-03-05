@@ -1,0 +1,130 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sra/schemas/topology.schema.json",
+  "title": "SRA Topology",
+  "description": "Input schema for the Security Resilience Analyzer attack-graph topology.",
+  "type": "object",
+  "required": ["nodes", "edges"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "description": "Arbitrary key-value metadata about the topology (name, env, owner, etc.).",
+      "additionalProperties": true
+    },
+    "nodes": {
+      "type": "array",
+      "description": "List of assets (nodes) in the system topology.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/Node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "List of directed relationships between nodes.",
+      "items": {
+        "$ref": "#/definitions/Edge"
+      }
+    }
+  },
+  "definitions": {
+    "NodeType": {
+      "type": "string",
+      "description": "Semantic category of the asset.",
+      "enum": [
+        "service",
+        "database",
+        "frontend",
+        "backend",
+        "user_role",
+        "secret_store",
+        "iot_device",
+        "api_gateway",
+        "cloud_function",
+        "custom"
+      ]
+    },
+    "EdgeType": {
+      "type": "string",
+      "description": "Semantic type of the relationship.",
+      "enum": [
+        "access",
+        "communicate",
+        "control",
+        "read_write",
+        "trust",
+        "dependency",
+        "custom"
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "required": ["id", "name", "node_type"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable unique identifier used in edge references."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable label."
+        },
+        "node_type": {
+          "$ref": "#/definitions/NodeType"
+        },
+        "criticality": {
+          "type": "number",
+          "description": "Business criticality (0.0 = not critical, 1.0 = most critical). Defaults to 0.5.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "compromise_probability": {
+          "type": "number",
+          "description": "Baseline probability that an attacker can directly compromise this node without traversing any edge (e.g. CVE exposure, publicly accessible service). Defaults to 0.0.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.0
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Arbitrary additional properties (CVE list, owner team, cloud region, etc.).",
+          "additionalProperties": true
+        }
+      }
+    },
+    "Edge": {
+      "type": "object",
+      "required": ["source", "target", "edge_type"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Id of the source node."
+        },
+        "target": {
+          "type": "string",
+          "description": "Id of the target node."
+        },
+        "edge_type": {
+          "$ref": "#/definitions/EdgeType"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Per-hop attack transition probability (0 = impossible, 1 = trivial). Defaults to 0.5.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "bidirectional": {
+          "type": "boolean",
+          "description": "If true, the engine also adds the reverse edge at the same weight.",
+          "default": false
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable explanation of this relationship."
+        }
+      }
+    }
+  }
+}

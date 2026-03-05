@@ -1,0 +1,164 @@
+metadata:
+  name: "Cloud Serverless & IAM Topology"
+  environment: "staging"
+  owner: "cloud-security-team"
+  description: >
+    AWS-style serverless topology with an API Gateway, Lambda functions, DynamoDB,
+    IAM roles, and a cross-account trust relationship.
+
+nodes:
+  - id: ext_user
+    name: "External User"
+    node_type: user_role
+    criticality: 0.1
+    compromise_probability: 0.8
+    metadata:
+      note: "Unauthenticated public internet user"
+
+  - id: apigw
+    name: "AWS API Gateway"
+    node_type: api_gateway
+    criticality: 0.65
+    compromise_probability: 0.0
+    metadata:
+      tech: "AWS API Gateway v2 (HTTP)"
+      auth: "Cognito JWT"
+      exposed: true
+
+  - id: lambda_processor
+    name: "Lambda: Data Processor"
+    node_type: cloud_function
+    criticality: 0.75
+    compromise_probability: 0.0
+    metadata:
+      runtime: "Python 3.12"
+      iam_role: "arn:aws:iam::123456789:role/lambda-processor-role"
+      issues:
+        - "over-permissive IAM role (s3:* on *)"
+        - "environment variable SECRET_KEY not from Secrets Manager"
+
+  - id: lambda_notifier
+    name: "Lambda: Notification Sender"
+    node_type: cloud_function
+    criticality: 0.5
+    compromise_probability: 0.0
+    metadata:
+      runtime: "Node.js 20"
+      iam_role: "arn:aws:iam::123456789:role/lambda-notifier-role"
+
+  - id: dynamo_main
+    name: "DynamoDB: Main Table"
+    node_type: database
+    criticality: 0.9
+    compromise_probability: 0.0
+    metadata:
+      pii: true
+      encryption: "SSE-KMS"
+
+  - id: dynamo_events
+    name: "DynamoDB: Event Log"
+    node_type: database
+    criticality: 0.6
+    compromise_probability: 0.0
+    metadata:
+      pii: false
+
+  - id: s3_data
+    name: "S3: Data Bucket"
+    node_type: database
+    criticality: 0.85
+    compromise_probability: 0.0
+    metadata:
+      tech: "S3"
+      public_access_block: true
+      issues:
+        - "bucket policy allows lambda-processor-role s3:GetObject from *"
+
+  - id: secrets_mgr
+    name: "AWS Secrets Manager"
+    node_type: secret_store
+    criticality: 1.0
+    compromise_probability: 0.0
+    metadata:
+      holds:
+        - "third_party_api_key"
+        - "db_password"
+        - "signing_key"
+
+  - id: iam_cross_account
+    name: "Cross-Account IAM Role (Partner)"
+    node_type: user_role
+    criticality: 0.7
+    compromise_probability: 0.0
+    metadata:
+      trust_policy: "arn:aws:iam::987654321:root"
+      issues:
+        - "sts:AssumeRole not restricted to specific external-id"
+        - "shadow trust path via lambda-processor-role"
+
+edges:
+  - source: ext_user
+    target: apigw
+    edge_type: access
+    weight: 0.9
+    description: "Public HTTPS traffic to API Gateway"
+
+  - source: apigw
+    target: lambda_processor
+    edge_type: access
+    weight: 0.7
+    description: "API Gateway triggers Data Processor Lambda"
+
+  - source: apigw
+    target: lambda_notifier
+    edge_type: access
+    weight: 0.6
+    description: "API Gateway triggers Notification Lambda"
+
+  - source: lambda_processor
+    target: dynamo_main
+    edge_type: read_write
+    weight: 0.8
+    description: "Lambda reads/writes PII records"
+
+  - source: lambda_processor
+    target: dynamo_events
+    edge_type: read_write
+    weight: 0.7
+    description: "Lambda appends audit events"
+
+  - source: lambda_processor
+    target: s3_data
+    edge_type: read_write
+    weight: 0.9
+    description: "Overly broad s3:* permission allows full bucket read/write"
+
+  - source: lambda_processor
+    target: secrets_mgr
+    edge_type: read_write
+    weight: 0.5
+    description: "Lambda reads third-party API key at runtime"
+
+  - source: lambda_processor
+    target: iam_cross_account
+    edge_type: trust
+    weight: 0.4
+    description: "Shadow trust: processor role can assume cross-account role via sts:AssumeRole"
+
+  - source: lambda_notifier
+    target: dynamo_events
+    edge_type: read_write
+    weight: 0.6
+    description: "Notifier reads event log to build notification payload"
+
+  - source: iam_cross_account
+    target: s3_data
+    edge_type: read_write
+    weight: 0.65
+    description: "Cross-account role has read access to shared data bucket"
+
+  - source: iam_cross_account
+    target: dynamo_main
+    edge_type: read_write
+    weight: 0.45
+    description: "Cross-account role has over-permissive DynamoDB scan access"
