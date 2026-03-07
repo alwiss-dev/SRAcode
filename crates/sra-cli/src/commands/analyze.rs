@@ -16,7 +16,7 @@ use sra_core::{
     scoring::resilience::calculate,
 };
 
-use crate::commands::shared::{load_topology, OutputFormat};
+use crate::commands::shared::{infer_format_from_path, load_topology, OutputFormat};
 
 // ---------------------------------------------------------------------------
 // Args
@@ -120,10 +120,19 @@ pub fn run(args: AnalyzeArgs) -> Result<()> {
         entry_nodes: entry_ids,
     };
 
+    // Resolve the effective output format (auto-detect from file extension
+    // when the user has not supplied an explicit --format).
+    let effective_format = match &args.output {
+        Some(path) => infer_format_from_path(path, args.format),
+        None => args.format,
+    };
+
     // Render to string.
-    let output_text = match args.format {
+    let output_text = match effective_format {
         OutputFormat::Json => report.to_json_pretty()?,
         OutputFormat::Yaml => report.to_yaml()?,
+        OutputFormat::Mermaid => report.to_mermaid(),
+        OutputFormat::Markdown => report.to_markdown(),
         OutputFormat::Pretty => {
             report.print_summary();
             return Ok(());

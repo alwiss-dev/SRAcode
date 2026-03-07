@@ -1,0 +1,389 @@
+{
+  "metadata": {
+    "name": "Cloud-Native Payment Platform",
+    "environment": "production",
+    "owner": "cloud-platform-team",
+    "description": "Multi-region payment processing platform with microservices on Kubernetes, event-driven architecture (Kafka), multiple databases, third-party payment rails (Stripe, Plaid), and a zero-trust service mesh."
+  },
+  "nodes": [
+    {
+      "id": "attacker",
+      "name": "External Attacker",
+      "node_type": "user_role",
+      "criticality": 0.1,
+      "compromise_probability": 1.0
+    },
+    {
+      "id": "insider",
+      "name": "Malicious Insider (Employee)",
+      "node_type": "user_role",
+      "criticality": 0.2,
+      "compromise_probability": 0.15,
+      "metadata": { "note": "Employee with VPN and partial system access" }
+    },
+
+    {
+      "id": "cdn-waf",
+      "name": "CloudFront CDN + AWS WAF",
+      "node_type": "service",
+      "criticality": 0.3,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "AWS CloudFront + WAF v2", "region": "global" }
+    },
+    {
+      "id": "api-gateway",
+      "name": "Kong API Gateway",
+      "node_type": "api_gateway",
+      "criticality": 0.7,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Kong Enterprise",
+        "plugins": ["rate-limiting", "oauth2", "ip-restriction", "request-transformer"],
+        "tls": "mutual TLS with service mesh"
+      }
+    },
+    {
+      "id": "load-balancer",
+      "name": "AWS ALB (Internal)",
+      "node_type": "service",
+      "criticality": 0.4,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "AWS ALB", "scope": "internal services only" }
+    },
+
+    {
+      "id": "auth-service",
+      "name": "Auth Service (OAuth2 + MFA)",
+      "node_type": "service",
+      "criticality": 0.9,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Go + OIDC",
+        "features": ["OAuth2 PKCE", "TOTP MFA", "WebAuthn/FIDO2", "refresh token rotation"],
+        "token_lifetime": "15 min access, 7 day refresh"
+      }
+    },
+    {
+      "id": "user-service",
+      "name": "User & KYC Service",
+      "node_type": "service",
+      "criticality": 0.8,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Node.js + TypeScript",
+        "pii": true,
+        "data": ["SSN", "passport scans", "address", "phone", "email"]
+      }
+    },
+    {
+      "id": "payment-engine",
+      "name": "Payment Processing Engine",
+      "node_type": "backend",
+      "criticality": 1.0,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Java 21 + Spring Boot",
+        "pci_scope": true,
+        "functions": ["charge", "refund", "capture", "subscription billing"]
+      }
+    },
+    {
+      "id": "ledger-service",
+      "name": "Double-Entry Ledger",
+      "node_type": "backend",
+      "criticality": 0.95,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Rust",
+        "consistency": "serializable isolation",
+        "audit": "append-only with cryptographic hashes"
+      }
+    },
+    {
+      "id": "notification-service",
+      "name": "Notification Service",
+      "node_type": "service",
+      "criticality": 0.35,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Python + Celery",
+        "channels": ["email (SES)", "SMS (Twilio)", "push (FCM)", "webhook"]
+      }
+    },
+    {
+      "id": "fraud-engine",
+      "name": "Fraud Detection Engine",
+      "node_type": "backend",
+      "criticality": 0.85,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Python + scikit-learn + TensorFlow",
+        "model": "Real-time transaction scoring with ML",
+        "latency_sla": "< 50ms p99"
+      }
+    },
+    {
+      "id": "merchant-portal",
+      "name": "Merchant Dashboard (SPA)",
+      "node_type": "frontend",
+      "criticality": 0.5,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "React + Next.js", "auth": "OAuth2 PKCE" }
+    },
+    {
+      "id": "admin-panel",
+      "name": "Internal Admin Panel",
+      "node_type": "frontend",
+      "criticality": 0.6,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "React",
+        "access": "VPN + SSO required",
+        "capabilities": ["user lookup", "refund approval", "fraud review", "config management"]
+      }
+    },
+    {
+      "id": "webhook-dispatcher",
+      "name": "Webhook Dispatcher",
+      "node_type": "service",
+      "criticality": 0.45,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Go",
+        "features": ["HMAC-SHA256 signing", "exponential backoff retry", "dead letter queue"]
+      }
+    },
+
+    {
+      "id": "postgres-primary",
+      "name": "PostgreSQL Primary (Users + Transactions)",
+      "node_type": "database",
+      "criticality": 1.0,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS RDS PostgreSQL 16",
+        "encryption": "AES-256 at rest, TLS in transit",
+        "pii": true,
+        "pci_scope": true,
+        "backups": "hourly WAL archiving, daily snapshots"
+      }
+    },
+    {
+      "id": "postgres-replica",
+      "name": "PostgreSQL Read Replica",
+      "node_type": "database",
+      "criticality": 0.7,
+      "compromise_probability": 0.0,
+      "metadata": { "tech": "AWS RDS Read Replica", "purpose": "analytics queries, dashboard reads" }
+    },
+    {
+      "id": "redis-cluster",
+      "name": "Redis Cluster (Sessions + Cache)",
+      "node_type": "database",
+      "criticality": 0.6,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS ElastiCache Redis 7",
+        "data": ["session tokens", "rate limit counters", "hot cache", "idempotency keys"]
+      }
+    },
+    {
+      "id": "kafka-cluster",
+      "name": "Kafka Event Bus",
+      "node_type": "service",
+      "criticality": 0.75,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS MSK (Kafka 3.6)",
+        "topics": ["payment.events", "user.events", "fraud.scores", "notifications", "audit.log"],
+        "retention": "30 days",
+        "auth": "SASL/SCRAM + TLS"
+      }
+    },
+    {
+      "id": "s3-documents",
+      "name": "S3 Document Store (KYC Scans)",
+      "node_type": "database",
+      "criticality": 0.8,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS S3 + server-side encryption (SSE-KMS)",
+        "data": "passport scans, utility bills, selfies",
+        "access": "pre-signed URLs with 5 min expiry"
+      }
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch (Logs + Search)",
+      "node_type": "database",
+      "criticality": 0.45,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS OpenSearch",
+        "data": "access logs, audit trail, transaction search index"
+      }
+    },
+
+    {
+      "id": "stripe-api",
+      "name": "Stripe Payment Rail",
+      "node_type": "service",
+      "criticality": 0.8,
+      "compromise_probability": 0.0,
+      "metadata": { "type": "third-party", "auth": "API key (restricted)", "pci": true }
+    },
+    {
+      "id": "plaid-api",
+      "name": "Plaid Bank Linking",
+      "node_type": "service",
+      "criticality": 0.7,
+      "compromise_probability": 0.0,
+      "metadata": { "type": "third-party", "auth": "API key + client_id", "data": "bank account + routing numbers" }
+    },
+    {
+      "id": "twilio-api",
+      "name": "Twilio SMS/Voice",
+      "node_type": "service",
+      "criticality": 0.3,
+      "compromise_probability": 0.0,
+      "metadata": { "type": "third-party", "risk": "SIM swap attacks for MFA bypass" }
+    },
+
+    {
+      "id": "vault",
+      "name": "HashiCorp Vault",
+      "node_type": "secret_store",
+      "criticality": 1.0,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Vault Enterprise (auto-unseal via AWS KMS)",
+        "secrets": [
+          "database credentials (dynamic)",
+          "Stripe API keys",
+          "Plaid secrets",
+          "Twilio auth tokens",
+          "JWT signing keys",
+          "encryption master keys",
+          "Kafka SASL credentials"
+        ],
+        "auth": "Kubernetes service account + AppRole"
+      }
+    },
+    {
+      "id": "kms",
+      "name": "AWS KMS (Encryption Keys)",
+      "node_type": "secret_store",
+      "criticality": 0.95,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS KMS",
+        "keys": ["vault-unseal-key", "rds-encryption-key", "s3-sse-key", "card-tokenization-key"],
+        "access": "IAM policy restricted to specific service roles"
+      }
+    },
+
+    {
+      "id": "k8s-control-plane",
+      "name": "Kubernetes Control Plane",
+      "node_type": "service",
+      "criticality": 0.9,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "AWS EKS",
+        "access": "RBAC + OIDC federation",
+        "network": "private endpoint, no public API"
+      }
+    },
+    {
+      "id": "istio-mesh",
+      "name": "Istio Service Mesh",
+      "node_type": "service",
+      "criticality": 0.65,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "Istio 1.20",
+        "features": ["mTLS everywhere", "AuthorizationPolicy per service", "traffic mirroring for fraud"]
+      }
+    },
+    {
+      "id": "ci-cd",
+      "name": "CI/CD Pipeline (GitHub Actions + ArgoCD)",
+      "node_type": "service",
+      "criticality": 0.8,
+      "compromise_probability": 0.0,
+      "metadata": {
+        "tech": "GitHub Actions → ECR → ArgoCD → EKS",
+        "risk": "Supply chain attacks, compromised dependencies, secrets in build logs"
+      }
+    }
+  ],
+
+  "edges": [
+    { "source": "attacker", "target": "cdn-waf",            "edge_type": "access",      "weight": 0.9,  "description": "Public internet → CDN/WAF entry point" },
+    { "source": "attacker", "target": "merchant-portal",     "edge_type": "access",      "weight": 0.85, "description": "Attacker interacts with public SPA (XSS, CSRF vectors)" },
+
+    { "source": "insider",  "target": "admin-panel",         "edge_type": "access",      "weight": 0.6,  "description": "Employee accesses admin panel via VPN + SSO" },
+    { "source": "insider",  "target": "k8s-control-plane",   "edge_type": "access",      "weight": 0.25, "description": "Limited kubectl access via RBAC" },
+    { "source": "insider",  "target": "ci-cd",               "edge_type": "access",      "weight": 0.4,  "description": "Developer has CI/CD pipeline access" },
+
+    { "source": "cdn-waf",          "target": "api-gateway",        "edge_type": "communicate", "weight": 0.2,  "description": "WAF filters malicious traffic; only clean requests pass" },
+    { "source": "merchant-portal",  "target": "api-gateway",        "edge_type": "access",      "weight": 0.55, "description": "SPA calls API gateway (OAuth2 token required)" },
+    { "source": "admin-panel",      "target": "api-gateway",        "edge_type": "access",      "weight": 0.45, "description": "Admin panel uses same API gateway with elevated ACLs" },
+
+    { "source": "api-gateway",      "target": "auth-service",       "edge_type": "access",      "weight": 0.5,  "description": "Token validation and auth endpoints" },
+    { "source": "api-gateway",      "target": "load-balancer",      "edge_type": "communicate", "weight": 0.4,  "description": "Routes to internal services through ALB" },
+
+    { "source": "load-balancer",    "target": "user-service",       "edge_type": "communicate", "weight": 0.5,  "description": "User/KYC API calls" },
+    { "source": "load-balancer",    "target": "payment-engine",     "edge_type": "communicate", "weight": 0.45, "description": "Payment processing requests" },
+    { "source": "load-balancer",    "target": "notification-service","edge_type": "communicate", "weight": 0.5,  "description": "Trigger notifications" },
+    { "source": "load-balancer",    "target": "webhook-dispatcher", "edge_type": "communicate", "weight": 0.5,  "description": "Outbound webhook delivery" },
+
+    { "source": "auth-service",     "target": "redis-cluster",      "edge_type": "read_write",  "weight": 0.5,  "description": "Session storage and token blacklist" },
+    { "source": "auth-service",     "target": "postgres-primary",   "edge_type": "read_write",  "weight": 0.55, "description": "User credentials and MFA secrets" },
+    { "source": "auth-service",     "target": "vault",              "edge_type": "access",      "weight": 0.3,  "description": "Reads JWT signing keys from Vault" },
+    { "source": "auth-service",     "target": "twilio-api",         "edge_type": "communicate", "weight": 0.4,  "description": "SMS OTP for MFA" },
+
+    { "source": "user-service",     "target": "postgres-primary",   "edge_type": "read_write",  "weight": 0.6,  "description": "User PII CRUD operations" },
+    { "source": "user-service",     "target": "s3-documents",       "edge_type": "read_write",  "weight": 0.5,  "description": "Upload/retrieve KYC document scans" },
+    { "source": "user-service",     "target": "plaid-api",          "edge_type": "communicate", "weight": 0.45, "description": "Bank account linking and verification" },
+    { "source": "user-service",     "target": "kafka-cluster",      "edge_type": "communicate", "weight": 0.4,  "description": "Publish user.events for downstream consumers" },
+
+    { "source": "payment-engine",   "target": "postgres-primary",   "edge_type": "read_write",  "weight": 0.65, "description": "Transaction records (PCI scope)" },
+    { "source": "payment-engine",   "target": "ledger-service",     "edge_type": "communicate", "weight": 0.5,  "description": "Post double-entry journal entries" },
+    { "source": "payment-engine",   "target": "stripe-api",         "edge_type": "communicate", "weight": 0.55, "description": "Process card charges and refunds" },
+    { "source": "payment-engine",   "target": "fraud-engine",       "edge_type": "communicate", "weight": 0.45, "description": "Real-time fraud scoring before charge" },
+    { "source": "payment-engine",   "target": "kafka-cluster",      "edge_type": "communicate", "weight": 0.4,  "description": "Publish payment.events" },
+    { "source": "payment-engine",   "target": "vault",              "edge_type": "access",      "weight": 0.35, "description": "Reads Stripe API keys and encryption keys" },
+    { "source": "payment-engine",   "target": "redis-cluster",      "edge_type": "read_write",  "weight": 0.45, "description": "Idempotency keys for exactly-once processing" },
+
+    { "source": "ledger-service",   "target": "postgres-primary",   "edge_type": "read_write",  "weight": 0.6,  "description": "Append-only ledger entries" },
+    { "source": "ledger-service",   "target": "kafka-cluster",      "edge_type": "communicate", "weight": 0.35, "description": "Publish audit.log events" },
+
+    { "source": "fraud-engine",     "target": "postgres-replica",   "edge_type": "access",      "weight": 0.5,  "description": "Read historical transactions for ML features" },
+    { "source": "fraud-engine",     "target": "redis-cluster",      "edge_type": "read_write",  "weight": 0.45, "description": "Cache fraud scores and velocity counters" },
+    { "source": "fraud-engine",     "target": "kafka-cluster",      "edge_type": "communicate", "weight": 0.4,  "description": "Publish fraud.scores and consume payment.events" },
+
+    { "source": "notification-service", "target": "kafka-cluster",  "edge_type": "communicate", "weight": 0.35, "description": "Consume events to trigger notifications" },
+    { "source": "notification-service", "target": "twilio-api",     "edge_type": "communicate", "weight": 0.4,  "description": "Send SMS/voice notifications" },
+    { "source": "notification-service", "target": "vault",          "edge_type": "access",      "weight": 0.3,  "description": "Reads SES/Twilio credentials" },
+
+    { "source": "webhook-dispatcher",   "target": "kafka-cluster",  "edge_type": "communicate", "weight": 0.35, "description": "Consume events to dispatch webhooks" },
+    { "source": "webhook-dispatcher",   "target": "vault",          "edge_type": "access",      "weight": 0.3,  "description": "Reads HMAC signing secrets for webhook payloads" },
+
+    { "source": "postgres-primary", "target": "postgres-replica",   "edge_type": "communicate", "weight": 0.7,  "description": "Streaming replication (compromise primary → read replica exposed)" },
+
+    { "source": "vault",            "target": "kms",                "edge_type": "access",      "weight": 0.3,  "description": "Vault auto-unseal via KMS; compromise Vault → KMS access" },
+
+    { "source": "ci-cd",            "target": "k8s-control-plane",  "edge_type": "control",     "weight": 0.6,  "description": "ArgoCD deploys to EKS — pipeline compromise = cluster compromise" },
+    { "source": "ci-cd",            "target": "vault",              "edge_type": "access",      "weight": 0.45, "description": "CI reads secrets for integration tests" },
+    { "source": "k8s-control-plane","target": "istio-mesh",         "edge_type": "control",     "weight": 0.55, "description": "K8s manages Istio config; cluster admin can modify mesh policies" },
+    { "source": "istio-mesh",       "target": "load-balancer",      "edge_type": "communicate", "weight": 0.4,  "description": "Service mesh controls all east-west traffic routing" },
+
+    { "source": "stripe-api",       "target": "vault",              "edge_type": "access",      "weight": 0.15, "description": "Stripe webhooks verified with signing secret from Vault" },
+    { "source": "plaid-api",        "target": "vault",              "edge_type": "access",      "weight": 0.15, "description": "Plaid credentials rotation through Vault" },
+
+    { "source": "elasticsearch",    "target": "postgres-replica",   "edge_type": "access",      "weight": 0.3,  "description": "Log indexing pipeline reads transaction data for search" },
+
+    { "source": "kafka-cluster",    "target": "elasticsearch",      "edge_type": "communicate", "weight": 0.35, "description": "Kafka Connect sinks audit.log to Elasticsearch" }
+  ]
+}

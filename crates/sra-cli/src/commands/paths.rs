@@ -48,7 +48,9 @@ pub fn run(args: PathsArgs) -> Result<()> {
     let shortest = find_shortest_path(&graph, &args.from, &args.to)?;
 
     match args.format {
-        OutputFormat::Json => {
+        // Mermaid / Markdown only apply to full `analyze` reports; fall through
+        // to JSON for sub-commands that lack a complete AnalysisReport.
+        OutputFormat::Json | OutputFormat::Mermaid | OutputFormat::Markdown => {
             let summaries: Vec<_> = paths
                 .iter()
                 .map(|p| {
