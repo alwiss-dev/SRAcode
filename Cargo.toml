@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "app/desktop/src-tauri",
     "crates/sra-core",
     "crates/sra-cli",
 ]

@@ -59,6 +59,7 @@ fn build_full_report(json: &str, entries: &[&str]) -> AnalysisReport {
         lateral_movement: lateral,
         attack_paths: HashMap::new(),
         entry_nodes: entries.iter().map(|s| s.to_string()).collect(),
+        mermaid_graph: None,
     }
 }
 

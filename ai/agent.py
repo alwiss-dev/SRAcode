@@ -38,6 +38,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.markdown import Markdown
+from rich.text import Text
+from rich import box
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -72,10 +78,10 @@ SECTION_HEADERS: dict[str, dict[str, str]] = {
 def detect_language() -> str:
     """Detect the user's preferred language from environment variables.
 
-    Checks LANGUAGE, LANG, LC_ALL, LC_MESSAGES in order.
+    Checks SRA_LANGUAGE, LANGUAGE, LANG, LC_ALL, LC_MESSAGES in order.
     Returns a supported two-letter language code, falling back to "en".
     """
-    for var in ("LANGUAGE", "LANG", "LC_ALL", "LC_MESSAGES"):
+    for var in ("SRA_LANGUAGE", "LANGUAGE", "LANG", "LC_ALL", "LC_MESSAGES"):
         val = os.environ.get(var, "")
         if val:
             code = val[:2].lower()
@@ -274,13 +280,7 @@ class SRAAgent:
         # --- Model availability check ---
         available, models = self.client.check_model_available(self.model)
         if not available:
-            model_list = ", ".join(models) if models else "(none — server may be empty)"
-            print(
-                f"[ERROR] Model '{self.model}' is not available on the Ollama server.\n"
-                f"        Available models: {model_list}\n"
-                f"        Pull it with: ollama pull {self.model}",
-                file=sys.stderr,
-            )
+            # Sessizce çık (React tarafı boş dönecek)
             sys.exit(1)
 
         prompt = self._build_prompt(report)
@@ -412,34 +412,77 @@ class SRAAgent:
 # Formatted output printer
 # ---------------------------------------------------------------------------
 
-def print_agent_output(output: "AgentOutput", language: str = "tr") -> None:
-    """Print the four-section AI output to stdout with decorative borders."""
+def get_risk_color(prob: float) -> str:
+    if prob > 0.6:
+        return "red"
+    elif prob > 0.3:
+        return "orange3"
+    return "green"
+
+def show_rich_dashboard(output: "AgentOutput", report: dict[str, Any], language: str = "tr") -> None:
+    """Print the four-section AI output to stdout in raw Markdown formatting.
+    This avoids terminal-specific ASCII box characters, allowing UI tools
+    (like the React masaüstü app) to parse and render it smoothly.
+    """
     lang = resolve_language(language)
     headers = SECTION_HEADERS.get(lang, SECTION_HEADERS["en"])
-    width = 70
-    border = "═" * width
+    is_tr = (lang == "tr")
+    
+    score_data = report.get("score", {})
+    overall_score = score_data.get("overall", 0.0)
+    risk_tier = score_data.get("risk_tier", "Unknown")
+    
+    # Text Localization
+    l_report_title = "Güvenlik Dayanıklılık Analizi (SRA) Raporu" if is_tr else "Security Resilience Analyzer (SRA) Report"
+    l_score = "Genel Skor" if is_tr else "Overall Score"
+    l_tier = "Risk Seviyesi" if is_tr else "Risk Tier"
+    l_top_risks = "En Yüksek Riskli 10 Düğüm" if is_tr else "Top 10 Node Risks"
+    l_col_node = "Düğüm ID" if is_tr else "Node ID"
+    l_col_name = "Bileşen Adı" if is_tr else "Name"
+    l_col_risk = "Risk" if is_tr else "Risk"
+    l_col_status = "Durum" if is_tr else "Status"
+    l_graph_title = "Mermaid Saldırı Grafiği" if is_tr else "Mermaid Attack Graph"
+    
+    # 1. Header & Score
+    print(f"# {l_report_title}\n")
+    print(f"- **{l_score}**: {overall_score:.1f}/100")
+    print(f"- **{l_tier}**: {risk_tier.upper()}\n")
+    
+    # 2. Top Node Risks Table
+    propagation = report.get("propagation", {})
+    node_risks = propagation.get("node_risks", [])
+    top_risks = sorted(node_risks, key=lambda n: n.get("compromise_prob", 0), reverse=True)[:10]
+    
+    if top_risks:
+        print(f"## {l_top_risks}\n")
+        print(f"| {l_col_node} | {l_col_name} | {l_col_risk} % | {l_col_status} |")
+        print("| :--- | :--- | ---: | :---: |")
+        for risk in top_risks:
+            prob = risk.get("compromise_prob", 0.0)
+            pct = prob * 100.0
+            status_icon = "🔴" if prob > 0.6 else ("🟠" if prob > 0.3 else "🟢")
+            print(
+                f"| `{risk.get('node_id', '')}` | {risk.get('node_name', '')} "
+                f"| **{pct:.1f}%** | {status_icon} |"
+            )
+        print("\n")
 
+    # 3. AI Analysis Sections
     sections = [
         (headers["technical_analysis"], output.technical_analysis),
         (headers["weakness_categories"], output.weakness_categories),
         (headers["impact_assessment"], output.impact_assessment),
         (headers["recommended_actions"], output.recommended_actions),
     ]
-
-    print()
-    print("╔" + border + "╗")
-    print("║" + " SRA — AI AGENT ANALYSIS REPORT ".center(width) + "║")
-    print("╚" + border + "╝")
-
+    
     for title, content in sections:
-        print()
-        print(f"══ {title} " + "═" * (width - len(title) - 4))
-        print(content if content else "(no content returned)")
-
-    print()
-    print("─" * (width + 2))
-    print("  AI analysis complete.")
-    print()
+        if content:
+            print(f"## {title}\n\n{content}\n")
+            
+    # 4. Mermaid Graph
+    mermaid_graph = report.get("mermaid_graph")
+    if mermaid_graph:
+        print(f"## {l_graph_title}\n\n```mermaid\n{mermaid_graph}\n```\n")
 
 
 # ---------------------------------------------------------------------------
@@ -491,22 +534,14 @@ def main() -> None:
 
     # Check Ollama availability.
     if not agent.client.is_available():
-        print(
-            f"[ERROR] Ollama server not reachable at {args.ollama_url}.\n"
-            "        Make sure Ollama is running: https://ollama.com",
-            file=sys.stderr,
-        )
         sys.exit(1)
-
-    print(f"[INFO] Running AI analysis with model '{args.model}' (language: {agent.language})...", file=sys.stderr)
 
     try:
         output = agent.analyze(report)
     except httpx.HTTPError as exc:
-        print(f"[ERROR] Ollama request failed: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    print_agent_output(output, language=args.language)
+    show_rich_dashboard(output, report, language=args.language)
 
 
 if __name__ == "__main__":

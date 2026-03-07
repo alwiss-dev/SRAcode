@@ -106,7 +106,7 @@ pub fn run(args: AiAnalyzeArgs) -> Result<()> {
         }
     }
 
-    let report = AnalysisReport {
+    let mut report = AnalysisReport {
         generated_at: "now".to_string(),
         topology_metadata: graph.metadata.clone(),
         propagation,
@@ -114,7 +114,9 @@ pub fn run(args: AiAnalyzeArgs) -> Result<()> {
         lateral_movement: lateral,
         attack_paths,
         entry_nodes: entry_ids.clone(),
+        mermaid_graph: None,
     };
+    report.mermaid_graph = Some(report.to_mermaid());
 
     let json = report.to_json_pretty()?;
 

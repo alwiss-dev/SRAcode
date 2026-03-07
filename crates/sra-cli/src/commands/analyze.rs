@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Args;
 
 use sra_core::{
@@ -110,7 +110,7 @@ pub fn run(args: AnalyzeArgs) -> Result<()> {
         }
     }
 
-    let report = AnalysisReport {
+    let mut report = AnalysisReport {
         generated_at: chrono_now(),
         topology_metadata: graph.metadata.clone(),
         propagation,
@@ -118,7 +118,9 @@ pub fn run(args: AnalyzeArgs) -> Result<()> {
         lateral_movement: lateral,
         attack_paths,
         entry_nodes: entry_ids,
+        mermaid_graph: None,
     };
+    report.mermaid_graph = Some(report.to_mermaid());
 
     // Resolve the effective output format (auto-detect from file extension
     // when the user has not supplied an explicit --format).
@@ -141,10 +143,24 @@ pub fn run(args: AnalyzeArgs) -> Result<()> {
 
     // Write output.
     match &args.output {
-        Some(path) => std::fs::write(path, &output_text)?,
+        Some(path) => {
+            ensure_parent_dir(path)?;
+            std::fs::write(path, &output_text)
+                .with_context(|| format!("Failed to write output file: {}", path.display()))?;
+        }
         None => println!("{}", output_text),
     }
 
+    Ok(())
+}
+
+fn ensure_parent_dir(path: &PathBuf) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create output directory: {}", parent.display()))?;
+        }
+    }
     Ok(())
 }
 

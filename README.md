@@ -176,6 +176,29 @@ cargo test -p sra-core -- --nocapture
 cd ai && python -m pytest tests/ -v
 ```
 
+## Desktop App
+
+SRA now includes a desktop application scaffold built with Tauri and React under `app/desktop`.
+
+```bash
+# Install desktop app dependencies
+cd app/desktop
+npm install
+
+# Start the desktop app in development mode
+npm run tauri dev
+
+# Build the frontend only
+npm run build
+```
+
+The desktop app currently acts as a clearer operator interface on top of the existing Rust CLI pipeline:
+
+- Runs `sra project-analyze` from a desktop UI
+- Passes language preference through `SRA_LANGUAGE`
+- Shows overview, pipeline, report, and full transcript views
+- Reuses the existing `sra-cli` backend instead of duplicating analysis logic
+
 ## Project Structure
 
 ```text
@@ -185,6 +208,7 @@ SRA/
 |   |-- sra-core/
 |   `-- sra-cli/
 |-- ai/
+|-- app/desktop/
 |-- schemas/
 |-- config/default.toml
 `-- docs/architecture.md

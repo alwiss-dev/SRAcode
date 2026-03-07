@@ -1,4 +1,6 @@
 target/
+app/desktop/node_modules/
+app/desktop/dist/
 **/*.rs.bk
 
 # Editor/OS
@@ -8,3 +10,4 @@ target/
 *.swo
 .DS_Store
 Thumbs.db
+__pycache__/
