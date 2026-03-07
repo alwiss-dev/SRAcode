@@ -46,7 +46,9 @@ pub fn run(args: ScoreArgs) -> Result<()> {
     let score = calculate(&graph, &propagation, &lateral);
 
     match args.format {
-        OutputFormat::Json => {
+        // Mermaid / Markdown only apply to full `analyze` reports; fall through
+        // to JSON for sub-commands that lack a complete AnalysisReport.
+        OutputFormat::Json | OutputFormat::Mermaid | OutputFormat::Markdown => {
             println!("{}", serde_json::to_string_pretty(&score)?);
         }
         OutputFormat::Yaml => {
